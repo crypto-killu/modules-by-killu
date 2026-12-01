@@ -2,7 +2,7 @@
 # meta developer: @dubai_ip
 # meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/banners/MultiAcc.jpg
 # scope: Heroku_only
-# version: 5.1
+# version: 5.2
 # author: Killu
 # desc: Управление всеми своими твинк аккаунтами в Telegram
 # ◇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━◇
@@ -194,21 +194,21 @@ OK = "<tg-emoji emoji-id=5458805056990119991>🌘</tg-emoji>"
 ERR = "<tg-emoji emoji-id=5456537889783452967>🌘</tg-emoji>"
 INFO = "<tg-emoji emoji-id=5456307331644037599>🌘</tg-emoji>"
 
-_RANGE = ("range", "Диапазон акков", "Какие аккаунты задействовать: номера из меню, напр. 5-10 (не указал — все)", False)
+_RANGE = ("range", "Диапазон акков", "Введи диапазон аккаунтов", False)
 
 # id: (заголовок, кнопка в меню, [(поле, кнопка, подсказка, обязательное)])
 ACTIONS = {
-    "join": ("Вступление в канал/чат", "Вступить в канал/чат", [("link", "Ссылка", "Ссылка на канал/чат", True)]),
-    "leave": ("Выход из канала/чата", "Покинуть канал/чат", [("link", "Ссылка", "Ссылка на канал/чат или @юзер", True)]),
-    "bot": ("Запуск бота", "Запустить бота", [("link", "Ссылка", "Ссылка на бота (можно реферальную)", True), _RANGE]),
-    "send": ("Рассылка", "Рассылка", [("target", "Получатель", "@юзер", True), ("text", "Текст", "Текст сообщения", True)]),
-    "react": ("Реакция", "Реакция", [("link", "Ссылка", "Ссылка на пост", True), ("reaction", "Реакция", "Эмодзи реакции", True), _RANGE]),
-    "views": ("Просмотры", "Просмотры", [("link", "Канал/пост", "@канал или ссылка на пост", True), ("count", "Кол-во постов", "Сколько последних постов (только для канала)", False)]),
-    "button": ("Нажатие кнопки", "Нажать кнопку", [("target", "Ссылка/бот", "Ссылка на сообщение или @бот", True), ("num", "Номер кнопки", "Номер кнопки, с 1", True), _RANGE]),
-    "dsoo": ("Удаление сообщений", "Удалить N сообщений", [("target", "Юзер", "@юзер", True), ("count", "Кол-во", "Сколько последних сообщений", True), _RANGE]),
-    "block": ("Блокировка", "Заблокировать", [("target", "Юзер", "@юзер", True)]),
-    "report": ("Жалоба", "Жалоба", [("target", "Цель", "@юзер или ссылка", True), ("reason", "Причина", None, True), ("comment", "Комментарий", "Комментарий к жалобе", False)]),
-    "spam": ("Проверка спам-бана", "Спам-бан", []),
+    "join": ("Вступление в канал/чат", "Вступить в канал/чат", [("link", "Ссылка", "Введи ссылку на канал/чат", True), _RANGE]),
+    "leave": ("Выход из канала/чата", "Покинуть канал/чат", [("link", "Ссылка", "Введи ссылку или @юзер", True), _RANGE]),
+    "bot": ("Запуск бота", "Запустить бота", [("link", "Ссылка", "Введи ссылку на бота", True), _RANGE]),
+    "send": ("Рассылка", "Рассылка", [("target", "Получатель", "Введи @юзер", True), ("text", "Текст", "Введи текст", True), _RANGE]),
+    "react": ("Реакция", "Реакция", [("link", "Ссылка", "Введи ссылку на пост", True), ("reaction", "Реакция", "Введи эмодзи", True), _RANGE]),
+    "views": ("Просмотры", "Просмотры", [("link", "Канал/пост", "Введи @канал или ссылку на пост", True), ("count", "Кол-во постов", "Введи кол-во постов", False), _RANGE]),
+    "button": ("Нажатие кнопки", "Нажать кнопку", [("target", "Ссылка/бот", "Введи ссылку или @бота", True), ("num", "Номер кнопки", "Введи номер кнопки", True), _RANGE]),
+    "dsoo": ("Удаление сообщений", "Удалить N сообщений", [("target", "Юзер", "Введи @юзер", True), ("count", "Кол-во", "Введи кол-во сообщений", True), _RANGE]),
+    "block": ("Блокировка", "Заблокировать", [("target", "Юзер", "Введи @юзер", True), _RANGE]),
+    "report": ("Жалоба", "Жалоба", [("target", "Цель", "Введи @юзер или ссылку", True), ("reason", "Причина", None, True), ("comment", "Комментарий", "Введи комментарий", False), _RANGE]),
+    "spam": ("Проверка спам-бана", "Спам-бан", [_RANGE]),
 }
 
 REASON_SECTIONS = [
@@ -392,20 +392,22 @@ class MultiAccMod(loader.Module):
     # ── Массовые операции (общий паттерн) ────────────────────
 
     async def _run_on_all(self, range_str, action, not_found="Не найдено"):
-        """Запускает action(client, name) на выбранных аккаунтах, возвращает строки результатов."""
-        accs, results = self._select(range_str)
-        for _, d in accs:
+        """Запускает action(client, name) на выбранных аккаунтах одновременно, возвращает строки результатов."""
+        accs, errs = self._select(range_str)
+
+        async def one(d):
             c, name = d["client"], self._name(d["me"])
             try:
-                results.append(await action(c, name))
+                return await action(c, name)
             except FloodWaitError as e:
-                results.append(f"{ERR} {name}: FloodWait {e.seconds}с")
+                return f"{ERR} {name}: FloodWait {e.seconds}с"
             except Exception as e:
                 err = str(e)
                 if "Cannot find any entity" in err:
                     err = not_found
-                results.append(f"{ERR} {name}: {err}")
-        return results
+                return f"{ERR} {name}: {err}"
+
+        return errs + list(await asyncio.gather(*(one(d) for _, d in accs)))
 
     @staticmethod
     def _result(emoji_id, title, results):
@@ -464,6 +466,8 @@ class MultiAccMod(loader.Module):
             text += "\n\n<blockquote>" + "\n".join(filled) + "</blockquote>"
         kb = []
         for k, label, prompt, required in fields:
+            if k == "range" and len(self._accounts) <= 10:
+                continue
             if prompt is None:  # причина жалобы выбирается кнопками, а не вводом
                 kb.append([{"text": "Выбрать причину", "callback": self._reasons_cb}])
                 continue
@@ -552,7 +556,7 @@ class MultiAccMod(loader.Module):
             if a.get("phone"):
                 text += f"\n\n<blockquote>Номер: <code>+{self._phone(a['phone'])}</code></blockquote>"
             kb = [
-                [inp("Номер", "phone", "Номер телефона, напр. +8801349872616")],
+                [inp("Номер", "phone", "Введи номер телефона")],
                 [{"text": "Отправить код", "callback": self._send_code_cb, "style": "primary"}],
             ]
         else:
@@ -565,8 +569,8 @@ class MultiAccMod(loader.Module):
             if filled:
                 text += "\n\n<blockquote>" + "\n".join(filled) + "</blockquote>"
             kb = [
-                [inp("Код", "code", "Код из Telegram")],
-                [inp("Облачный пароль", "password", "Облачный пароль (2FA)")],
+                [inp("Код", "code", "Введи код")],
+                [inp("Облачный пароль", "password", "Введи облачный пароль")],
                 [{"text": "Подтвердить", "callback": self._confirm_cb, "style": "primary"}],
             ]
         if note:
@@ -705,20 +709,16 @@ class MultiAccMod(loader.Module):
         await call.edit(f"{OK} <b>Удаление отменено</b>")
 
     async def _a_join(self, v):
-        results = []
-        for _, d in self._accounts.items():
-            c, name = d["client"], self._name(d["me"])
+        async def act(c, name):
             try:
                 await self._do_join(c, v["link"])
-                results.append(f"{OK} {name}")
             except UserAlreadyParticipantError:
-                results.append(f"{ERR} {name} — уже в чате")
+                return f"{ERR} {name} — уже в чате"
             except (InviteHashExpiredError, InviteHashInvalidError, ChannelPrivateError) as e:
-                results.append(f"{ERR} {name}: {type(e).__name__}")
-                break
-            except Exception as e:
-                results.append(f"{ERR} {name}: {e}")
-        return self._result("5458502532378693210", "Результат вступления", results)
+                return f"{ERR} {name}: {type(e).__name__}"
+            return f"{OK} {name}"
+
+        return self._result("5458502532378693210", "Результат вступления", await self._run_on_all(v.get("range"), act))
 
     @staticmethod
     async def _do_join(client, link):
@@ -743,7 +743,7 @@ class MultiAccMod(loader.Module):
                     return f"{ERR} {name} — не состоит в чате"
                 raise
 
-        return self._result("5458567764341985638", "Результат выхода", await self._run_on_all(None, act))
+        return self._result("5458567764341985638", "Результат выхода", await self._run_on_all(v.get("range"), act))
 
     async def _a_bot(self, v):
         clean = v["link"]
@@ -778,7 +778,7 @@ class MultiAccMod(loader.Module):
             await c.send_message(v["target"].lstrip("@"), v["text"])
             return f"{OK} {name}"
 
-        return self._result("5458567764341985638", "Результат рассылки", await self._run_on_all(None, act))
+        return self._result("5458567764341985638", "Результат рассылки", await self._run_on_all(v.get("range"), act))
 
     async def _a_react(self, v):
         ident, msg_id = _parse_tme_channel(v["link"])
@@ -824,7 +824,7 @@ class MultiAccMod(loader.Module):
                 await asyncio.sleep(0.3)
             return f"{OK} {name}"
 
-        results = await self._run_on_all(None, act, "Не подписан на канал")
+        results = await self._run_on_all(v.get("range"), act, "Не подписан на канал")
         return self._result("5458443008426936556", "Результат просмотров", results)
 
     async def _a_spam(self, v):
@@ -848,7 +848,7 @@ class MultiAccMod(loader.Module):
             date = re.search(r"(?:до|until)\s+(\d{1,2}[.\s]\w+[.\s]\d{4})", resp.text, re.I)
             return f"{ERR} {name} — ОГРАНИЧЕН" + (f" до {date.group(1)}" if date else "")
 
-        return self._result("5458443008426936556", "Спам-бан", await self._run_on_all(None, act))
+        return self._result("5458443008426936556", "Спам-бан", await self._run_on_all(v.get("range"), act))
 
     async def _a_button(self, v):
         if not v["num"].isdigit() or int(v["num"]) < 1:
@@ -907,7 +907,7 @@ class MultiAccMod(loader.Module):
             await c(BlockRequest(id=await c.get_entity(clean)))
             return f"{OK} {name}"
 
-        return self._result("5458567764341985638", "Блокировка", await self._run_on_all(None, act, "Не найден"))
+        return self._result("5458567764341985638", "Блокировка", await self._run_on_all(v.get("range"), act, "Не найден"))
 
     # ── Файл с сессиями ──────────────────────────────────────
 
@@ -987,9 +987,9 @@ class MultiAccMod(loader.Module):
         if any(t[0] == "story" for t in tasks) and not _STORY_REPORT:
             return f"{ERR} Жалобы на истории не поддерживаются. Обнови Telethon."
 
-        results = []
-        for _, d in self._accounts.items():
-            c, name = d["client"], self._name(d["me"])
+        # аккаунты жалуются одновременно, причины внутри одного аккаунта — по очереди
+        async def act(c, name):
+            results = []
             for rtype, reason_data, label in tasks:
                 try:
                     entity = await c.get_entity(peer_id)
@@ -1015,8 +1015,9 @@ class MultiAccMod(loader.Module):
                     results.append(f"{OK} <b>{name}</b> — <i>{label}</i>")
                 except Exception as e:
                     results.append(f"{ERR} <b>{name}</b>: <code>{e}</code> (<i>{label}</i>)")
+            return "\n".join(results)
 
-        return self._result("5458567764341985638", "Результат жалоб", results)
+        return self._result("5458567764341985638", "Результат жалоб", await self._run_on_all(v.get("range"), act))
 
     def _build_report_tasks(self, key, kind, target_id):
         """Возвращает список задач или строку-ошибку ('detect' = нужно определить тип)."""
