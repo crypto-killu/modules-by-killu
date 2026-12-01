@@ -1,6 +1,6 @@
 # ◇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━◇
 # meta developer: @dubai_ip
-# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/Module-banners/File-creator.jpg
+# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/banners/File-creator.jpg
 # scope: Heroku, Hikka
 # version: 1.4
 # author: Killu

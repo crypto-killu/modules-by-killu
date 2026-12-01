@@ -1,6 +1,6 @@
 # ◇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━◇
 # meta developer: @dubai_ip
-# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/Module-banners/Invoice.jpg
+# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/banners/Invoice.jpg
 # scope: Heroku, Hikka
 # version: 1.0
 # author: Killu

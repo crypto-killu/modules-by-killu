@@ -1,6 +1,6 @@
 # ◇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━◇
 # meta developer: @dubai_ip
-# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/Module-banners/MatAnalyzer.jpg
+# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/banners/MatAnalyzer.jpg
 # scope: Heroku, Hikka
 # version: 2.2
 # author: Killu

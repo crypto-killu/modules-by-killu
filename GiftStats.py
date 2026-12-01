@@ -1,6 +1,6 @@
 # ◇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━◇
 # meta developer: @dubai_ip
-# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/Module-banners/GiftStats.jpg
+# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/banners/GiftStats.jpg
 # scope: Heroku, Hikka
 # version: 2.8
 # author: Killu

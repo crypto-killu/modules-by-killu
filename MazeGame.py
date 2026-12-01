@@ -1,6 +1,6 @@
 # ◇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━◇
 # meta developer: @dubai_ip
-# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/Module-banners/MazeGame.jpg
+# meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/banners/MazeGame.jpg
 # scope: Heroku, Hikka
 # version: 5.1
 # author: Killu
