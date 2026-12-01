@@ -2,7 +2,7 @@
 # meta developer: @dubai_ip
 # meta banner: https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/banners/MultiAcc.jpg
 # scope: Heroku_only
-# version: 5.2
+# version: 5.3
 # author: Killu
 # desc: Управление всеми своими твинк аккаунтами в Telegram
 # ◇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━◇
@@ -13,6 +13,7 @@ import re
 import json
 import io
 from datetime import datetime
+from types import SimpleNamespace
 
 from telethon import TelegramClient
 from telethon.sessions import StringSession
@@ -30,6 +31,7 @@ except ImportError:
     StoryReportRequest = None
     _STORY_REPORT = False
 from telethon.tl.functions.contacts import BlockRequest
+from telethon.tl.functions.help import GetAppConfigRequest
 from telethon.tl.types import (
     InputReportReasonSpam,
     InputReportReasonViolence,
@@ -50,6 +52,7 @@ from telethon.errors import (
     InviteHashExpiredError,
     InviteHashInvalidError,
     ChannelPrivateError,
+    UnauthorizedError,
 )
 
 from .. import loader, utils
@@ -240,7 +243,10 @@ FAQ = (
     "«Автоопределение» само поймёт тип цели и отправит все причины.</blockquote>\n\n"
     "<strong>Как удалить аккаунт или выгрузить сессии?</strong>\n"
     "<blockquote><code>delacc 2</code> — удалить аккаунт №2 из меню.\n"
-    "<code>tfile</code> — файл со всеми сессиями, лучше только в Избранном.</blockquote>"
+    "<code>delf</code> — удалить все замороженные и удалённые аккаунты.\n"
+    "<code>tfile</code> — файл со всеми сессиями, лучше только в Избранном.</blockquote>\n\n"
+    "<strong>Что значит ❄️ в меню?</strong>\n"
+    "<blockquote>Аккаунт заморожен или удалён — действия на нём не сработают.</blockquote>"
 )
 
 
@@ -254,6 +260,7 @@ class MultiAccMod(loader.Module):
         self._accounts = {}
         self._vals = {}
         self._add = {}
+        self._dead = set()
         self._loaded = False
         self._client = None
 
@@ -349,17 +356,15 @@ class MultiAccMod(loader.Module):
             try:
                 c = TelegramClient(StringSession(info["session"]), api_id, api_hash)
                 await c.connect()
-                if not await c.is_user_authorized():
-                    continue
-                me = await c.get_me()
-                self._patch(c, me)
-                self._accounts[int(uid_str)] = {
-                    "client": c,
-                    "me": me,
-                    "phone": info.get("phone", ""),
-                }
+                me = await c.get_me() if await c.is_user_authorized() else None
             except Exception as e:
                 logger.error(f"Не удалось загрузить аккаунт: {e}")
+                continue
+            if me is None:  # удалён или вылетел — оставляем, чтобы был виден в меню и его убрал delf
+                me = SimpleNamespace(id=int(uid_str), first_name=info.get("name") or "Без имени", last_name="", username=None)
+            else:
+                self._patch(c, me)
+            self._accounts[int(uid_str)] = {"client": c, "me": me, "phone": info.get("phone", "")}
 
         self._loaded = True
         self._client = client
@@ -433,14 +438,38 @@ class MultiAccMod(loader.Module):
 
     # ── Меню ─────────────────────────────────────────────────
 
+    async def _is_dead(self, d):
+        """Аккаунт заморожен или удалён."""
+        c = d["client"]
+        try:
+            if not c.is_connected():
+                await c.connect()
+            if await c.get_me() is None:  # get_me отдаёт None, если сессия больше не действует
+                return True
+            cfg = (await c(GetAppConfigRequest(hash=0))).config
+            return any(getattr(kv, "key", "") == "freeze_since_date" for kv in getattr(cfg, "value", []))
+        except UnauthorizedError:
+            return True
+        except Exception as e:
+            logger.error(f"Не проверил статус {self._name(d['me'])}: {e}")
+            return False
+
+    async def _refresh_dead(self):
+        flags = await asyncio.gather(*(self._is_dead(d) for d in self._accounts.values()))
+        self._dead = {uid for uid, dead in zip(self._accounts, flags) if dead}
+
     async def accmenucmd(self, message):
         """— меню аккаунтов"""
         await self._load(message.client)
+        await self._refresh_dead()
         text, kb = self._menu()
         await self._form(message, text, kb)
 
     def _menu(self):
-        names = "\n".join(f"<b>{i}.</b> {utils.escape_html(self._name(d['me']))}" for i, d in enumerate(self._accounts.values(), 1))
+        names = "\n".join(
+            f"<b>{'❄️' if uid in self._dead else ''}{i}.</b> {utils.escape_html(self._name(d['me']))}"
+            for i, (uid, d) in enumerate(self._accounts.items(), 1)
+        )
         text = (
             '<tg-emoji emoji-id="5456625794879099391">🌘</tg-emoji> <strong>Меню аккаунтов:</strong>\n\n'
             f"<blockquote expandable>{names or 'Нет аккаунтов'}</blockquote>\n\n"
@@ -707,6 +736,55 @@ class MultiAccMod(loader.Module):
 
     async def _delacc_no(self, call: InlineCall):
         await call.edit(f"{OK} <b>Удаление отменено</b>")
+
+    def _dead_list(self, uids):
+        return "\n".join(
+            f"❄️ {utils.escape_html(self._name(self._accounts[u]['me']))} <code>+{self._accounts[u]['phone']}</code>" for u in uids
+        )
+
+    async def delfcmd(self, message):
+        """— удалить все замороженные и удалённые аккаунты"""
+        await self._load(message.client)
+        await utils.answer(message, '<tg-emoji emoji-id="5328311576736833844">🔴</tg-emoji> <strong>Проверяю аккаунты</strong>')
+        await self._refresh_dead()
+        if not self._dead:
+            return await utils.answer(message, f"{OK} <b>Замороженных и удалённых аккаунтов нет</b>")
+        await self._form(
+            message,
+            (
+                f"<tg-emoji emoji-id=5980925264589232084>⚠️</tg-emoji> <b>Замороженные и удалённые аккаунты: {len(self._dead)}</b>\n\n"
+                f"<blockquote expandable>{self._dead_list(self._dead)}</blockquote>\n\n"
+                "Юзербот выйдет из этих аккаунтов, а сессии будут удалены из модуля.\n\n"
+                "<b><u>Это действие нельзя отменить.</u></b>"
+            ),
+            [[
+                {"text": "Удалить", "callback": self._delf_yes, "style": "danger"},
+                {"text": "Отмена", "callback": self._delacc_no, "style": "primary"},
+            ]],
+        )
+
+    async def _delf_yes(self, call: InlineCall):
+        uids = [u for u in self._dead if u in self._accounts]
+        if not uids:
+            return await call.edit(f"{INFO} Аккаунты уже удалены")
+        await call.edit('<tg-emoji emoji-id="5328311576736833844">🔴</tg-emoji> <strong>Обработка</strong>')
+        listing = self._dead_list(uids)
+
+        async def out(uid):
+            try:
+                await self._accounts[uid]["client"].log_out()
+            except Exception as e:
+                logger.error(f"log_out для {uid} не удался: {e}")
+
+        await asyncio.gather(*(out(u) for u in uids))
+        for u in uids:
+            del self._accounts[u]
+        self._dead.clear()
+        self._save()
+        await call.edit(
+            f"<tg-emoji emoji-id=5458572596180193103>🌘</tg-emoji> <b>Удалено аккаунтов: {len(uids)}</b>\n\n"
+            f"<blockquote expandable>{listing}</blockquote>"
+        )
 
     async def _a_join(self, v):
         async def act(c, name):

@@ -16,7 +16,7 @@
 
 Все твинки под контролем одного меню. Работает только на Heroku.
 
-Команды: `.accmenu` `.addtvink` `.delacc` `.tfile`
+Команды: `.accmenu` `.addtvink` `.delacc` `.delf` `.tfile`
 
 ```
 .dlm https://raw.githubusercontent.com/crypto-killu/modules-by-killu/main/MultiAcc.py
